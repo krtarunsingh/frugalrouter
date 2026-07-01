@@ -622,7 +622,7 @@ Planned next steps:
 
 ## Contact
 
-Tarun Singh
-Independent Researcher, India
-Email: [krtarunsingh@gmail.com](mailto:krtarunsingh@gmail.com)
-GitHub: https://github.com/krtarunsingh
+- Tarun Singh
+- Independent Researcher, India
+- Email: [krtarunsingh@gmail.com](mailto:krtarunsingh@gmail.com)
+- GitHub: https://github.com/krtarunsingh
