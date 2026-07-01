@@ -1,0 +1,6 @@
+pandas>=2.0
+scikit-learn>=1.3
+joblib>=1.3
+psutil>=5.9
+# Optional, for more standard ML carbon tracking:
+# codecarbon>=2.4

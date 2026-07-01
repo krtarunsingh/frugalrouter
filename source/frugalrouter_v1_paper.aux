@@ -1,0 +1,81 @@
+\relax 
+\providecommand\hyper@newdestlabel[2]{}
+\providecommand\HyField@AuxAddToFields[1]{}
+\providecommand\HyField@AuxAddToCoFields[2]{}
+\citation{elsworth2025google}
+\citation{jegham2025hungry}
+\citation{caravaca2025prompts}
+\@writefile{toc}{\contentsline {section}{\numberline {1}Introduction}{1}{section.1}\protected@file@percent }
+\citation{elsworth2025google}
+\citation{jegham2025hungry}
+\citation{larson2019clinc150}
+\citation{fitzgerald2022massive}
+\@writefile{toc}{\contentsline {paragraph}{Contributions.}{2}{section*.1}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {2}Motivation: From LLM-First to Router-First AI Agents}{2}{section.2}\protected@file@percent }
+\@writefile{lof}{\contentsline {figure}{\numberline {1}{\ignorespaces FrugalRouter-v1 as a front-door model. The router decides whether a request should go to a local tool, local pipeline, small model, large LLM, clarification, or confirmation path before expensive inference is triggered.}}{2}{figure.caption.2}\protected@file@percent }
+\providecommand*\caption@xref[2]{\@setref\relax\@undefined{#1}}
+\newlabel{fig:architecture}{{1}{2}{FrugalRouter-v1 as a front-door model. The router decides whether a request should go to a local tool, local pipeline, small model, large LLM, clarification, or confirmation path before expensive inference is triggered}{figure.caption.2}{}}
+\@writefile{toc}{\contentsline {section}{\numberline {3}Related Work}{2}{section.3}\protected@file@percent }
+\@writefile{toc}{\contentsline {paragraph}{Intent classification and out-of-scope detection.}{2}{section*.3}\protected@file@percent }
+\citation{yan2024bfcl}
+\citation{sanh2019distilbert}
+\citation{hu2021lora}
+\citation{lacoste2019quantifying}
+\citation{strubell2019energy}
+\citation{jegham2025hungry}
+\citation{caravaca2025prompts}
+\@writefile{toc}{\contentsline {paragraph}{Multilingual assistant benchmarks.}{3}{section*.4}\protected@file@percent }
+\@writefile{toc}{\contentsline {paragraph}{Tool and function calling.}{3}{section*.5}\protected@file@percent }
+\@writefile{toc}{\contentsline {paragraph}{Small and efficient models.}{3}{section*.6}\protected@file@percent }
+\@writefile{toc}{\contentsline {paragraph}{Energy, carbon, and water reporting.}{3}{section*.7}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {4}Task Definition}{3}{section.4}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {5}FrugalAgentBench}{3}{section.5}\protected@file@percent }
+\@writefile{lot}{\contentsline {table}{\numberline {1}{\ignorespaces FrugalAgentBench summary.}}{3}{table.caption.8}\protected@file@percent }
+\newlabel{tab:dataset_summary}{{1}{3}{FrugalAgentBench summary}{table.caption.8}{}}
+\@writefile{lof}{\contentsline {figure}{\numberline {2}{\ignorespaces Route distribution in FrugalAgentBench. Local-tool and local-pipeline examples are common because the benchmark targets routine local-agent workflows.}}{4}{figure.caption.9}\protected@file@percent }
+\newlabel{fig:route_dist}{{2}{4}{Route distribution in FrugalAgentBench. Local-tool and local-pipeline examples are common because the benchmark targets routine local-agent workflows}{figure.caption.9}{}}
+\@writefile{toc}{\contentsline {section}{\numberline {6}Models and Release Policy}{4}{section.6}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {7}Evaluation Metrics}{4}{section.7}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {8}Experimental Setup}{4}{section.8}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {9}Results}{5}{section.9}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {9.1}Standard test results}{5}{subsection.9.1}\protected@file@percent }
+\@writefile{lot}{\contentsline {table}{\numberline {2}{\ignorespaces Standard test results on 3,000 examples. Values are percentages.}}{5}{table.caption.10}\protected@file@percent }
+\newlabel{tab:standard_results}{{2}{5}{Standard test results on 3,000 examples. Values are percentages}{table.caption.10}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {9.2}Unseen-template stress results}{5}{subsection.9.2}\protected@file@percent }
+\@writefile{lot}{\contentsline {table}{\numberline {3}{\ignorespaces Unseen-template stress-test results on 3,000 examples. Values are percentages.}}{5}{table.caption.11}\protected@file@percent }
+\newlabel{tab:stress_results}{{3}{5}{Unseen-template stress-test results on 3,000 examples. Values are percentages}{table.caption.11}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {9.3}Route-model comparison}{5}{subsection.9.3}\protected@file@percent }
+\@writefile{lot}{\contentsline {table}{\numberline {4}{\ignorespaces Stress-test route comparison. Values are percentages.}}{5}{table.caption.12}\protected@file@percent }
+\newlabel{tab:route_compare}{{4}{5}{Stress-test route comparison. Values are percentages}{table.caption.12}{}}
+\@writefile{lof}{\contentsline {figure}{\numberline {3}{\ignorespaces Route accuracy comparison on standard and unseen-template stress evaluation.}}{6}{figure.caption.13}\protected@file@percent }
+\newlabel{fig:route_accuracy}{{3}{6}{Route accuracy comparison on standard and unseen-template stress evaluation}{figure.caption.13}{}}
+\@writefile{lof}{\contentsline {figure}{\numberline {4}{\ignorespaces Stress-test cost-safety trade-off. A useful router should not maximize LLM avoidance alone; it should also control false-local errors.}}{6}{figure.caption.14}\protected@file@percent }
+\newlabel{fig:safety_tradeoff}{{4}{6}{Stress-test cost-safety trade-off. A useful router should not maximize LLM avoidance alone; it should also control false-local errors}{figure.caption.14}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {9.4}Latency and training footprint}{6}{subsection.9.4}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {9.5}Cost, energy, carbon, and water scenario analysis}{6}{subsection.9.5}\protected@file@percent }
+\@writefile{lot}{\contentsline {table}{\numberline {5}{\ignorespaces Illustrative savings per 1,000,000 incoming requests at 84\% LLM avoidance.}}{7}{table.caption.15}\protected@file@percent }
+\newlabel{tab:scenario}{{5}{7}{Illustrative savings per 1,000,000 incoming requests at 84\% LLM avoidance}{table.caption.15}{}}
+\@writefile{lof}{\contentsline {figure}{\numberline {5}{\ignorespaces Illustrative API cost avoided per one million incoming requests under three per-call cost assumptions.}}{7}{figure.caption.16}\protected@file@percent }
+\newlabel{fig:cost_savings}{{5}{7}{Illustrative API cost avoided per one million incoming requests under three per-call cost assumptions}{figure.caption.16}{}}
+\@writefile{lof}{\contentsline {figure}{\numberline {6}{\ignorespaces Illustrative water consumption avoided per one million incoming requests under three per-call water-intensity assumptions.}}{7}{figure.caption.17}\protected@file@percent }
+\newlabel{fig:water_savings}{{6}{7}{Illustrative water consumption avoided per one million incoming requests under three per-call water-intensity assumptions}{figure.caption.17}{}}
+\@writefile{toc}{\contentsline {section}{\numberline {10}Deployment Pattern for Companies}{8}{section.10}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {11}Discussion}{8}{section.11}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {12}Limitations}{8}{section.12}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {13}Ethics and Safety}{8}{section.13}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {14}Reproducibility and Artifact Release}{8}{section.14}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {15}Conclusion}{8}{section.15}\protected@file@percent }
+\bibcite{larson2019clinc150}{1}
+\bibcite{fitzgerald2022massive}{2}
+\bibcite{yan2024bfcl}{3}
+\bibcite{sanh2019distilbert}{4}
+\bibcite{hu2021lora}{5}
+\bibcite{lacoste2019quantifying}{6}
+\bibcite{strubell2019energy}{7}
+\bibcite{elsworth2025google}{8}
+\bibcite{jegham2025hungry}{9}
+\bibcite{caravaca2025prompts}{10}
+\@writefile{toc}{\contentsline {section}{\numberline {A}Appendix A: Dataset Schema}{9}{appendix.A}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {B}Appendix B: Model Card Summary}{9}{appendix.B}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {C}Appendix C: Compact Transformer Extension Protocol}{9}{appendix.C}\protected@file@percent }
+\gdef \@abspage@last{9}

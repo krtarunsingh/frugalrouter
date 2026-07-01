@@ -1,0 +1,150 @@
+
+\documentclass[11pt]{article}
+\usepackage[a4paper,margin=0.82in]{geometry}
+\usepackage{graphicx,booktabs,amsmath,hyperref,url,array,longtable,caption,enumitem,float,authblk,microtype,xcolor}
+\hypersetup{colorlinks=true,linkcolor=blue,citecolor=blue,urlcolor=blue}
+\title{FrugalRouter-v1: A Cost-, Energy-, and Water-Aware Intent Router for Reducing Unnecessary LLM Inference in Local AI Agents}
+\author[1]{Tarun Singh}
+\affil[1]{Independent Researcher, Gorakhpur, India\\\texttt{krtarunsingh@gmail.com}}
+\date{July 2026}
+\begin{document}
+\maketitle
+\begin{abstract}
+Large language models (LLMs) are increasingly used as the default execution layer in AI applications, even when the user request is simple, deterministic, local, or better handled by a small specialized model. This LLM-first design pattern can waste API spend, latency, electricity, carbon budget, and water consumed by data-center cooling and electricity generation. I introduce \textit{FrugalRouter-v1}, a release-oriented cost-aware intent router for local AI agents. FrugalRouter-v1 predicts a user request's intent, execution route, target tool, and safety flags before any large-LLM call is made. The router decides whether a request should be handled by a local Python tool, a local tool pipeline, a compact local model, a large LLM, a clarification step, or a confirmation step.
+
+To evaluate the problem, I release \textit{FrugalAgentBench}, a 20,000-example English, Hinglish, and noisy-command benchmark with 25 intents, 7 route classes, 25 tool labels, and explicit flags for large-LLM requirement, clarification, and confirmation. I also introduce a 3,000-example unseen-template stress test to measure robustness beyond normal synthetic splits. On the standard 3,000-example test set, the word-level TF-IDF + LinearSVC release model reaches 99.90\% route accuracy with 84.00\% large-LLM avoidance and 0.00\% false-local rate. On the harder stress test, the best ungated classical model reaches 91.47\% route accuracy, while a conservative guarded policy reaches 90.77\% route accuracy, lowers the false-local rate to 11.25\%, and still avoids 81.63\% of large-LLM calls. Scenario analysis shows that at one million requests, an 84\% avoidance rate can avoid 840,000 large-LLM calls, with savings depending on the model, prompt length, pricing, and data-center footprint. These results support FrugalRouter-v1 as a practical front-door layer for companies that want to use LLMs only when they are actually needed, while exposing the robustness and safety work still required before production deployment.
+\end{abstract}
+
+\section{Introduction}
+Modern AI applications often send every user request to a large cloud LLM. This design is convenient because a large model can understand many kinds of requests and decide what to do next. However, it is also inefficient. Requests such as ``compress this image under 200 KB'', ``extract text from this PDF'', ``remove duplicate rows from this CSV'', ``rename files by date'', or ``format this JSON'' do not usually need open-ended generative reasoning. They require reliable routing to a deterministic tool, a small local model, or a clarification step.
+
+This paper argues that \textbf{large LLMs should not be the default first hop for every AI-agent request}. Instead, applications can place a lightweight router before the LLM. The router handles cheap, local, deterministic, ambiguous, and risky requests first, and forwards only genuinely complex reasoning or generation tasks to a large LLM. This gives companies a practical way to reduce unnecessary API calls without removing LLMs from their stack.
+
+The central research question is: \textit{Can a small local routing model reduce unnecessary large-LLM calls in common AI-agent workflows while preserving accuracy, safety, and reproducibility?}
+
+I propose \textit{FrugalRouter-v1}, a cost-, energy-, and water-aware front-door model for local AI agents. It predicts the intent, route, tool, and safety flags associated with a user command. The goal is not to replace large LLMs. The goal is to reserve them for requests that actually need them. This is important because LLM inference now occurs at massive scale, and recent work has begun measuring prompt-level energy, carbon, and water impacts of AI serving systems \cite{elsworth2025google,jegham2025hungry,caravaca2025prompts}. Even when per-prompt consumption is small, high-volume deployment can make the aggregate footprint significant.
+
+\paragraph{Contributions.} This paper makes four contributions: (1) FrugalRouter-v1, a release-oriented intent router; (2) FrugalAgentBench, a 20,000-example benchmark for cost-aware routing in English, Hinglish, and noisy local-agent commands; (3) an unseen-template stress test; and (4) cost-energy-water scenario analysis for avoided LLM calls. The public repository is \url{https://github.com/krtarunsingh/frugalrouter}.
+
+\section{Motivation: From LLM-First to Router-First AI Agents}
+In a typical LLM-first agent, a user command goes directly to a large model. The model may answer, call a tool, ask a question, or refuse. This architecture is flexible but expensive for routine requests. A router-first architecture changes the flow: user request $\rightarrow$ lightweight router $\rightarrow$ local tool, local pipeline, small model, clarification, confirmation, or large LLM.
+
+This design has three practical advantages. First, \textbf{cost}: deterministic local tools and lightweight classifiers do not require paid LLM inference. Second, \textbf{latency}: a TF-IDF classifier can run in sub-millisecond time on a laptop, while cloud LLM round trips are typically much slower. Third, \textbf{resource awareness}: avoiding unnecessary LLM calls also avoids the associated electricity, cooling, carbon, and water footprint. Google reported a median Gemini Apps text prompt at 0.24 Wh of energy and 0.26 mL of water under its accounting method \cite{elsworth2025google}; other recent work reports higher values for heavier models and long prompts \cite{jegham2025hungry}. These estimates vary substantially by model, hardware, region, utilization, and accounting boundary, which is why this paper reports formulas and scenario ranges rather than a single universal footprint.
+
+\begin{figure}[H]\centering\includegraphics[width=0.98\linewidth]{figures/fig1_architecture.pdf}\caption{FrugalRouter-v1 as a front-door model. The router decides whether a request should go to a local tool, local pipeline, small model, large LLM, clarification, or confirmation path before expensive inference is triggered.}\label{fig:architecture}\end{figure}
+
+\section{Related Work}
+\paragraph{Intent classification and out-of-scope detection.} CLINC150 introduced a benchmark with 150 in-scope intents and out-of-scope examples, showing that production agents must detect unsupported requests rather than force every input into a known class \cite{larson2019clinc150}. FrugalRouter extends this idea from intent detection to execution routing.
+\paragraph{Multilingual assistant benchmarks.} MASSIVE provides more than one million multilingual virtual-assistant utterances across 51 languages, 18 domains, 60 intents, and 55 slots \cite{fitzgerald2022massive}. FrugalAgentBench is smaller, synthetic, and focused on whether local-agent requests can be routed to cheaper execution paths before a large LLM is called.
+\paragraph{Tool and function calling.} Tool use has become central to agentic AI. Function-calling benchmarks such as the Berkeley Function Calling Leaderboard evaluate whether models can produce correct API or function calls from natural language requests \cite{yan2024bfcl}. FrugalRouter addresses a prior decision: whether to call a tool directly, use a small model, ask for clarification, require confirmation, or invoke a large LLM.
+\paragraph{Small and efficient models.} DistilBERT demonstrated that model compression can produce a smaller, faster language model while retaining much of BERT's language-understanding ability \cite{sanh2019distilbert}. LoRA reduces the cost of adapting large models by freezing base weights and training low-rank adapter matrices \cite{hu2021lora}. These directions motivate future FrugalRouter variants using MiniLM, DistilBERT, or LoRA-tuned small language models.
+\paragraph{Energy, carbon, and water reporting.} ML emissions depend on hardware, runtime, data-center overhead, and grid carbon intensity \cite{lacoste2019quantifying,strubell2019energy}. Recent studies argue that inference, not only training, deserves careful measurement because deployed LLM services can run at very large scale \cite{jegham2025hungry,caravaca2025prompts}.
+
+\section{Task Definition}
+Given a user request $x$, FrugalRouter-v1 predicts intent, route, tool, and flags. The route space is \{local\_tool, local\_pipeline, small\_model, large\_llm, ask\_clarification, confirm\_user, no\_action\}. The route prediction is the primary output. Sending a simple image-compression command to a large LLM wastes money and compute. Sending a complex architecture-design request to a deterministic local tool is a false-local error and is more serious.
+
+\section{FrugalAgentBench}
+FrugalAgentBench contains 20,000 examples divided into 14,000 train, 3,000 validation, and 3,000 standard test examples. A separate 3,000-example unseen-template stress test is included. Each row contains a natural-language command and labels for intent, route, tool, large-LLM requirement, clarification requirement, confirmation requirement, risk level, language style, complexity, expected action, template family, split, and source type.
+
+\begin{table}[H]\centering\caption{FrugalAgentBench summary.}\begin{tabular}{lr}\toprule Property & Value \\ \midrule Full benchmark examples & 20,000 \\ Train examples & 14,000 \\ Validation examples & 3,000 \\ Standard test examples & 3,000 \\ Unseen-template stress examples & 3,000 \\ Intent classes & 25 \\ Route classes & 7 \\ Tool labels & 25 \\ Language styles & English, Hinglish, noisy \\ Repository & \url{https://github.com/krtarunsingh/frugalrouter} \\ \bottomrule\end{tabular}\label{tab:dataset_summary}\end{table}
+
+\begin{figure}[H]\centering\includegraphics[width=0.88\linewidth]{figures/fig2_route_distribution.pdf}\caption{Route distribution in FrugalAgentBench. Local-tool and local-pipeline examples are common because the benchmark targets routine local-agent workflows.}\label{fig:route_dist}\end{figure}
+
+The 25 intents include image compression, image resizing, OCR image extraction, PDF text extraction, PDF summarization, document rewriting, invoice extraction, payslip extraction, CSV cleaning, CSV analysis, Excel cleaning, JSON formatting, file renaming, file conversion, email drafting, email rewriting, code generation, code debugging, database query, web-search required, RAG query, complex reasoning, missing information, dangerous action, and no-tool required. The dataset uses a 60/30/10 design: 60\% English, 30\% Hinglish, and 10\% noisy or shorthand commands.
+
+\section{Models and Release Policy}
+The release includes keyword rules, TF-IDF + Naive Bayes, word TF-IDF + LinearSVC, character TF-IDF + LinearSVC, and a guarded FrugalRouter-v1 policy. Separate word-level and character-level TF-IDF + LinearSVC classifiers are trained for intent, route, tool, risk level, large-LLM requirement, clarification requirement, and confirmation requirement. The guarded router predicts with both the word-level and character-level route models. If either model predicts \texttt{large\_llm}, or if the two route models disagree, the router falls back to \texttt{large\_llm}. This policy sacrifices some LLM avoidance to reduce false-local risk.
+
+\section{Evaluation Metrics}
+I report accuracy, macro F1, and weighted F1 for classification targets. For route selection, I also report LLM avoidance rate, false-local rate, and false-LLM rate. False-local rate is the most important safety metric because it measures cases where a request that should be sent to a large LLM is incorrectly routed away from it.
+
+\section{Experimental Setup}
+All laptop experiments were run for this release on a Lenovo LOQ 15 with an AMD Ryzen 7 7435HS CPU, 24 GB RAM, NVIDIA GeForce RTX 4060 Laptop GPU, and Windows 11 in Gorakhpur, India. The current release uses CPU-based scikit-learn classifiers and does not require GPU acceleration. The code package includes train, validation, standard test, stress test, trained models, metrics, figures, and source files.
+
+\section{Results}
+\subsection{Standard test results}
+\begin{table}[H]\centering\caption{Standard test results on 3,000 examples. Values are percentages.}\small\begin{tabular}{lrrrr}\toprule Target & Word Acc. & Word Macro F1 & Char Acc. & Char Macro F1 \\ \midrule
+intent & 99.73 & 99.73 & 99.63 & 99.63 \\
+route & 99.90 & 99.75 & 99.70 & 99.40 \\
+tool & 99.67 & 99.65 & 99.50 & 99.55 \\
+needs\_large\_llm & 100.00 & 100.00 & 100.00 & 100.00 \\
+needs\_clarification & 99.90 & 99.35 & 99.70 & 98.04 \\
+requires\_confirmation & 100.00 & 100.00 & 100.00 & 100.00 \\
+\bottomrule\end{tabular}\label{tab:standard_results}\end{table}
+
+\subsection{Unseen-template stress results}
+\begin{table}[H]\centering\caption{Unseen-template stress-test results on 3,000 examples. Values are percentages.}\small\begin{tabular}{lrrrr}\toprule Target & Word Acc. & Word Macro F1 & Char Acc. & Char Macro F1 \\ \midrule
+intent & 77.63 & 77.02 & 82.73 & 81.88 \\
+route & 90.03 & 85.76 & 91.47 & 88.03 \\
+tool & 81.33 & 80.18 & 86.47 & 85.92 \\
+needs\_large\_llm & 95.83 & 91.67 & 95.43 & 91.02 \\
+needs\_clarification & 96.67 & 77.20 & 97.00 & 79.48 \\
+requires\_confirmation & 98.67 & 91.32 & 99.33 & 95.28 \\
+\bottomrule\end{tabular}\label{tab:stress_results}\end{table}
+
+\subsection{Route-model comparison}
+\begin{table}[H]\centering\caption{Stress-test route comparison. Values are percentages.}\small\begin{tabular}{lrrrrr}\toprule Model & Acc. & Macro F1 & LLM avoid & False-local & False-LLM \\ \midrule
+keyword\_rules & 59.83 & 63.26 & 96.00 & 75.00 & 0.00 \\
+nb\_word\_tfidf & 89.70 & 81.94 & 86.47 & 20.00 & 0.87 \\
+linearsvc\_word\_tfidf & 90.03 & 85.76 & 86.50 & 20.21 & 0.87 \\
+linearsvc\_char\_tfidf & 91.47 & 88.03 & 86.50 & 23.96 & 1.59 \\
+frugalrouter\_v1\_guarded & 90.77 & 86.39 & 81.63 & 11.25 & 4.96 \\
+\bottomrule\end{tabular}\label{tab:route_compare}\end{table}
+
+\begin{figure}[H]\centering\includegraphics[width=0.90\linewidth]{figures/fig3_route_accuracy_comparison.pdf}\caption{Route accuracy comparison on standard and unseen-template stress evaluation.}\label{fig:route_accuracy}\end{figure}
+\begin{figure}[H]\centering\includegraphics[width=0.90\linewidth]{figures/fig4_safety_tradeoff.pdf}\caption{Stress-test cost-safety trade-off. A useful router should not maximize LLM avoidance alone; it should also control false-local errors.}\label{fig:safety_tradeoff}\end{figure}
+
+\subsection{Latency and training footprint}
+The original baseline package measured 1,000 route-model inference calls with mean latency of 0.213 ms, median latency of 0.210 ms, P95 latency of 0.246 ms, and maximum latency of 0.309 ms. The word-level training and evaluation estimate was 0.001502 gCO$_2$e, and the additional character-baseline experiments were estimated at 0.151095 gCO$_2$e. These values are approximate and should be interpreted as software-level estimates, not meter-grade measurements.
+
+\subsection{Cost, energy, carbon, and water scenario analysis}
+FrugalRouter's real savings depend on deployment volume, LLM pricing, prompt length, model choice, data-center efficiency, region, and accounting boundary. Therefore, I report a scenario analysis instead of a universal claim. For $N$ requests, avoidance rate $a$, per-call cost $C$, per-call energy $E$, per-call carbon $G$, and per-call water $W$: avoided calls = $N a$, cost saved = $N a C$, energy saved = $N a E / 1000$, carbon saved = $N a G / 1000$, and water saved = $N a W / 1000$.
+
+\begin{table}[H]\centering\caption{Illustrative savings per 1,000,000 incoming requests at 84\% LLM avoidance.}\small\begin{tabular}{lrrrrr}\toprule Scenario & Avoided calls & USD saved & kWh saved & kgCO$_2$e saved & Liters water saved \\ \midrule
+low reported median prompt & 840,000 & 420 & 201.6 & 25.2 & 218.4 \\
+mid illustrative prompt & 840,000 & 4,200 & 840.0 & 420.0 & 4,200.0 \\
+high long or heavy prompt & 840,000 & 16,800 & 27,720.0 & 957.6 & 37,800.0 \\
+\bottomrule\end{tabular}\label{tab:scenario}\end{table}
+
+\begin{figure}[H]\centering\includegraphics[width=0.82\linewidth]{figures/fig5_cost_savings.pdf}\caption{Illustrative API cost avoided per one million incoming requests under three per-call cost assumptions.}\label{fig:cost_savings}\end{figure}
+\begin{figure}[H]\centering\includegraphics[width=0.82\linewidth]{figures/fig6_water_savings.pdf}\caption{Illustrative water consumption avoided per one million incoming requests under three per-call water-intensity assumptions.}\label{fig:water_savings}\end{figure}
+
+\section{Deployment Pattern for Companies}
+A company using LLMs can deploy FrugalRouter-v1 as a pre-LLM gate: receive a user request, run FrugalRouter locally, execute an allow-listed local tool for deterministic tasks, use a small local model for simple rewriting or summarization, ask clarification for missing information, require confirmation for destructive actions, and call the selected LLM only when the route is \texttt{large\_llm}. This architecture does not remove LLMs. It uses them more selectively.
+
+\section{Discussion}
+The standard test results show that a lightweight router can learn cost-aware routing for common local-agent tasks. The stress results are more important: they reveal that lexical baselines can fail under new phrasing, especially for complex reasoning and ambiguous commands. The guarded policy demonstrates one engineering response: reduce false-local errors by falling back to a large LLM when models disagree. This policy lowers risk but also reduces savings. Therefore, production routing is a cost-safety optimization problem, not only a classification problem.
+
+\section{Limitations}
+FrugalAgentBench is synthetic and template-assisted. The stress test reduces but does not eliminate synthetic-data bias. The current release evaluates routing, not downstream tool execution quality. Carbon, water, and cost savings are scenario estimates, not direct measurements of every avoided LLM call. The model should not be used for high-stakes automation without confirmation and audit controls. Finally, the present release reports classical baselines; compact-transformer and LoRA experiments are included as future-compatible scripts but not claimed as completed results.
+
+\section{Ethics and Safety}
+A router that avoids LLM calls can save resources, but misrouting can cause harm. FrugalRouter-v1 includes explicit \texttt{confirm\_user} and \texttt{ask\_clarification} classes to avoid blind execution of destructive or underspecified commands. Future deployments should include allow-lists, rate limits, logs, human approval for risky actions, and a fallback route to a larger model or human operator when confidence is low.
+
+\section{Reproducibility and Artifact Release}
+The release package includes the full dataset, train/validation/test splits, stress test, training scripts, prediction scripts, trained TF-IDF models, route comparison results, multi-target metrics, figures, model card, data card, and paper source. The public repository is \url{https://github.com/krtarunsingh/frugalrouter}.
+
+\section{Conclusion}
+FrugalRouter-v1 reframes local AI-agent execution as a cost-aware routing problem. Instead of sending every request to a large LLM, a small local model can decide whether the request should go to a local tool, local pipeline, small model, clarification step, confirmation step, or large LLM. On FrugalAgentBench, lightweight classifiers achieve high standard-test performance and strong LLM avoidance. The unseen-template stress test shows that robustness and false-local control are essential before production deployment. The main conclusion is simple: companies do not need to waste large-LLM calls on every small task, but they must route conservatively and measure the cost-safety trade-off honestly.
+
+\appendix
+\section{Appendix A: Dataset Schema}
+Each row contains: \texttt{id}, \texttt{text}, \texttt{intent}, \texttt{route}, \texttt{tool}, \texttt{needs\_large\_llm}, \texttt{needs\_clarification}, \texttt{requires\_confirmation}, \texttt{risk\_level}, \texttt{language\_style}, \texttt{complexity}, \texttt{expected\_action}, \texttt{template\_family}, \texttt{split}, and \texttt{source\_type}.
+\section{Appendix B: Model Card Summary}
+FrugalRouter-v1 is intended for pre-LLM routing in local automation agents. It should be used with allow-listed tools, confidence thresholds, logs, and conservative fallback. It is not a general assistant and does not verify downstream tool outputs.
+\section{Appendix C: Compact Transformer Extension Protocol}
+A MiniLM or DistilBERT comparison can be added by treating route classification as sequence classification. Future reports should include route accuracy, route macro F1, false-local rate, false-LLM rate, LLM avoidance rate, latency, peak memory, and emissions.
+
+\begin{thebibliography}{99}
+\bibitem{larson2019clinc150} Stefan Larson et al. 2019. \textit{An Evaluation Dataset for Intent Classification and Out-of-Scope Prediction}. arXiv:1909.02027.
+\bibitem{fitzgerald2022massive} Jack FitzGerald et al. 2022. \textit{MASSIVE: A 1M-Example Multilingual Natural Language Understanding Dataset with 51 Typologically-Diverse Languages}. arXiv:2204.08582.
+\bibitem{yan2024bfcl} Shishir G. Patil, Tianjun Zhang, Xin Wang, and Joseph E. Gonzalez. 2024. \textit{Gorilla: Large Language Model Connected with Massive APIs}. arXiv:2305.15334; Berkeley Function Calling Leaderboard project.
+\bibitem{sanh2019distilbert} Victor Sanh, Lysandre Debut, Julien Chaumond, and Thomas Wolf. 2019. \textit{DistilBERT, a distilled version of BERT: smaller, faster, cheaper and lighter}. arXiv:1910.01108.
+\bibitem{hu2021lora} Edward J. Hu et al. 2021. \textit{LoRA: Low-Rank Adaptation of Large Language Models}. arXiv:2106.09685.
+\bibitem{lacoste2019quantifying} Alexandre Lacoste, Alexandra Luccioni, Victor Schmidt, and Thomas Dandres. 2019. \textit{Quantifying the Carbon Emissions of Machine Learning}. arXiv:1910.09700.
+\bibitem{strubell2019energy} Emma Strubell, Ananya Ganesh, and Andrew McCallum. 2019. \textit{Energy and Policy Considerations for Deep Learning in NLP}. arXiv:1906.02243.
+\bibitem{elsworth2025google} Cooper Elsworth et al. 2025. \textit{Measuring the environmental impact of delivering AI at Google Scale}. arXiv:2508.15734.
+\bibitem{jegham2025hungry} Nidhal Jegham et al. 2025. \textit{How Hungry is AI? Benchmarking Energy, Water, and Carbon Footprint of LLM Inference}. arXiv:2505.09598.
+\bibitem{caravaca2025prompts} Francisco Caravaca, Angel Cuevas, and Ruben Cuevas. 2025. \textit{From Prompts to Power: Measuring the Energy Footprint of LLM Inference}. arXiv:2511.05597.
+\end{thebibliography}
+\end{document}
